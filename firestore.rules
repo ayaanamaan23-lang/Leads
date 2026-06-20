@@ -1,0 +1,107 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && (request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider == 'google.com');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email == "ayaanamaan23@gmail.com";
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation blueprints
+    function isValidUser(data) {
+      return data.uid == request.auth.uid 
+        && data.email is string && data.email.size() <= 200
+        && (!('displayName' in data) || data.displayName == null || (data.displayName is string && data.displayName.size() <= 200))
+        && (!('photoURL' in data) || data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 1000))
+        && (!('credits' in data) || (data.credits is int || data.credits is float))
+        && (!('isLifetime' in data) || data.isLifetime is bool)
+        && (!('personalApiKey' in data) || data.personalApiKey == null || (data.personalApiKey is string && data.personalApiKey.size() <= 128))
+        && (!('createdAt' in data) || data.createdAt is string);
+    }
+
+    function isValidLead(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() <= 200
+        && data.address is string && data.address.size() <= 1000
+        && (!('phone' in data) || data.phone == null || (data.phone is string && data.phone.size() <= 50))
+        && (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 200))
+        && (!('instagram' in data) || data.instagram == null || (data.instagram is string && data.instagram.size() <= 200))
+        && (!('facebook' in data) || data.facebook == null || (data.facebook is string && data.facebook.size() <= 200))
+        && (!('website' in data) || data.website == null || (data.website is string && data.website.size() <= 500))
+        && (!('category' in data) || data.category == null || (data.category is string && data.category.size() <= 200))
+        && data.searchQuery is string && data.searchQuery.size() <= 500
+        && data.createdAt is string;
+    }
+
+    function isValidTransaction(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.userId == request.auth.uid
+        && data.userEmail is string && data.userEmail.size() <= 200
+        && data.amount is int && (data.amount == 10 || data.amount == 500)
+        && data.planType is string && (data.planType == '50_credits' || data.planType == 'lifetime')
+        && data.upiTxnId is string && data.upiTxnId.size() <= 128
+        && data.status is string && (data.status == 'pending' || data.status == 'approved' || data.status == 'rejected')
+        && data.createdAt is string;
+    }
+
+    function isValidSystemMetric(data) {
+      return data.leadsRemaining is int && data.leadsRemaining >= 0 && data.leadsRemaining <= 40000
+        && data.lastResetDate is string && data.lastResetDate.size() <= 20;
+    }
+
+    // Rules matching collections
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isValidUser(incoming());
+    }
+
+    match /users/{userId}/leads/{leadId} {
+      allow get, list: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidLead(incoming());
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    match /system/metrics {
+      allow get: if isSignedIn(); // Any logged-in user can check global tracker
+      allow create, update: if isSignedIn(); // We let users decrement the counters, or we update them during searches
+    }
+
+    match /transactions/{transactionId} {
+      allow get: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidTransaction(incoming()) && incoming().status == 'pending';
+      allow update: if isAdmin(); // Only the bootstrapped admin can verify and update transaction status (approval)
+    }
+
+  }
+}

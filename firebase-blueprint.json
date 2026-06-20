@@ -1,0 +1,85 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User profile with credits, subscription status, and personalized API configurations.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The Firebase Auth user ID." },
+        "email": { "type": "string", "description": "The user's email address." },
+        "displayName": { "type": "string", "description": "The user's visual display name." },
+        "photoURL": { "type": "string", "description": "The user's profile picture URL." },
+        "credits": { "type": "integer", "description": "Number of manual lead generation credits left (₹10 for 50 leads)." },
+        "isLifetime": { "type": "boolean", "description": "Flag indicating if the user has unlocked lifetime unlimited mode by paying ₹500." },
+        "personalApiKey": { "type": "string", "description": "Opt-in custom Gemini API Key for unlimited lead fetching in lifetime mode." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp." }
+      },
+      "required": ["uid", "email", "credits", "isLifetime", "createdAt"]
+    },
+    "Lead": {
+      "title": "Generated Lead",
+      "description": "Information parsed for a business lead scraped/searched from Google Maps data.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Strict ID matching Google Place ID or generated UUID." },
+        "name": { "type": "string", "description": "Name of the business lead." },
+        "phone": { "type": "string", "description": "Contact phone number if available." },
+        "email": { "type": "string", "description": "Contact email if resolved." },
+        "instagram": { "type": "string", "description": "Instagram page if resolved." },
+        "facebook": { "type": "string", "description": "Facebook profile if resolved." },
+        "address": { "type": "string", "description": "Full physical address." },
+        "website": { "type": "string", "description": "Official company website." },
+        "category": { "type": "string", "description": "Business vertical or category." },
+        "searchQuery": { "type": "string", "description": "Scrape research query." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Scraping timestamp." }
+      },
+      "required": ["id", "name", "address", "searchQuery", "createdAt"]
+    },
+    "SystemMetric": {
+      "title": "Global System Metrics",
+      "description": "Shared counters indicating today's remaining leads out of 40,000.",
+      "type": "object",
+      "properties": {
+        "leadsRemaining": { "type": "integer", "description": "Active today's global counter (default 40,000 max)." },
+        "lastResetDate": { "type": "string", "description": "Active reset boundary tracker (YYYY-MM-DD format)." }
+      },
+      "required": ["leadsRemaining", "lastResetDate"]
+    },
+    "Transaction": {
+      "title": "Payment Transaction",
+      "description": "Records representing user-initiated premium/license activation payments via UPI scanner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Transaction identifier." },
+        "userId": { "type": "string", "description": "The requesting user ID." },
+        "userEmail": { "type": "string", "description": "Email address of the sender." },
+        "amount": { "type": "integer", "description": "INR purchase price (10 or 500)." },
+        "planType": { "type": "string", "enum": ["50_credits", "lifetime"], "description": "Purchased license bundle." },
+        "upiId": { "type": "string", "description": "The sender's payment UPI reference identifier." },
+        "upiTxnId": { "type": "string", "description": "Unique Google Pay/PhonePe transaction reference number." },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"], "description": "Verification state." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Payment creation time." },
+        "approvedAt": { "type": "string", "format": "date-time", "description": "Time the transaction was reviewed and confirmed." }
+      },
+      "required": ["id", "userId", "userEmail", "amount", "planType", "upiTxnId", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiling document with transactional credits."
+    },
+    "/users/{userId}/leads/{leadId}": {
+      "schema": "Lead",
+      "description": "Lead results stored per user."
+    },
+    "/system/metrics": {
+      "schema": "SystemMetric",
+      "description": "Global trackers for daily remaining limits."
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Leads purchase ledger entries."
+    }
+  }
+}

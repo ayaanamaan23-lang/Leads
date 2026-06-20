@@ -1,0 +1,6 @@
+{
+  "name": "Map Leads AI",
+  "description": "An automated lead generation tool that retrieves target B2B leads from Google Maps data, complete with Name, Address, Category, Phone, Email, Instagram and Facebook links.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
